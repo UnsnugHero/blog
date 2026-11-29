@@ -3,7 +3,7 @@ const http = require('http');
 const PORT = 3000;
 
 http.createServer(function (req, res) {
-	res.write("Hello, I am Snuggly");
+	res.write("Hello, I am thee snuggle bug");
 	res.end();
 }).listen(PORT);
 
