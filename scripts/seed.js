@@ -1,0 +1,44 @@
+import { createEssay, getPublishedEssays, getPublishedEssayBySlug } from '../db.js';
+
+// Helper: an ISO timestamp N days in the past
+const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+
+const fakeEssays = [
+  {
+    title: 'Why I Like Rain',
+    slug: 'why-i-like-rain',
+    body: '# Rain\n\nI like the **sound** of it on the roof.\n\n- It is calming\n- It is cozy\n\n> A quote, to test blockquote styling.',
+    status: 'published',
+    created_at: daysAgo(10),
+    published_at: daysAgo(9),
+  },
+  {
+    title: 'Notes on Learning Node',
+    slug: 'notes-on-learning-node',
+    body: 'Coming from Angular, the server side feels *different*.\n\nHere is a [link](https://nodejs.org) to test links.',
+    status: 'published',
+    created_at: daysAgo(3),
+    published_at: daysAgo(2),
+  },
+  {
+    title: 'An Unfinished Thought',
+    slug: 'an-unfinished-thought',
+    body: 'This one is still a draft and should never appear publicly.',
+    status: 'draft',
+    created_at: daysAgo(1),
+    published_at: null,
+  },
+];
+
+for (const essay of fakeEssays) {
+  createEssay(essay);
+}
+
+console.log('Published essays (expect 2, newest first):');
+console.log(getPublishedEssays().map((e) => `${e.slug} | ${e.published_at}`));
+
+console.log('\nPublished lookup (expect an object):');
+console.log(getPublishedEssayBySlug('why-i-like-rain')?.title);
+
+console.log('\nDraft lookup (expect undefined):');
+console.log(getPublishedEssayBySlug('an-unfinished-thought'));
