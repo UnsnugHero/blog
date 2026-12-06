@@ -1,10 +1,11 @@
-const http = require('http');
+import express from 'express';
+const app = express()
+const port = 3000
 
-const PORT = 3000;
+app.get('/', (req, res) => {
+  res.send('Hello World!')
+})
 
-http.createServer(function (req, res) {
-	res.write("Hello, I am thee snuggle bug");
-	res.end();
-}).listen(PORT);
-
-console.log(`Server started on port ${PORT}`);
+app.listen(port, (req, res) => {
+  res.send(`Example app listening on port ${port}`);
+})
