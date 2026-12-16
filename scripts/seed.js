@@ -1,7 +1,4 @@
-// Never seed the production database (see docs/decisions.md, D11).
-// This check must run before db.js loads: importing db.js opens the database
-// file and creates the table. Static imports run before any code in this file,
-// so db.js is loaded with a dynamic import() after the check instead.
+// Never seed prod; check before db.js loads, as importing it opens the DB (decisions.md D11)
 if (process.env.NODE_ENV === 'production') {
   console.error('Refusing to seed: NODE_ENV is "production".');
   process.exit(1);
