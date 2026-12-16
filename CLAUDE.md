@@ -27,3 +27,15 @@ Pushing to `main` deploys to production. On the server, the app lives in `/var/w
 - History on the server must fast-forward: never rewrite or force-push `main`.
 - Runtime dependencies must be in `dependencies`, not `devDependencies`.
 - The production database is `data/blog.db` on the server (gitignored) and survives deploys.
+
+# Development
+
+Development on this project will take a spec-driven approach. The developer will write the spec with the assistance of Claude based on a checklist artifact that was made to structure the waves of development. The spec is influenced by this checklist, and the spec is used iteratively to write code.
+
+The typical spec-driven development flow will be structured as follows:
+
+- If no spec exists for a given wave, the spec is written iteratively with Claude
+- The developer will prompt Claude to develop code for a given spec
+- The developer will review the code generated for a given spec, and if revisions are needed, the spec is first if needed, and then the code follows
+- Iterations repeat until a singular spec is called finished by the developer
+- Technology decisions and trade-offs are recorded in a docs/decisions.md file
