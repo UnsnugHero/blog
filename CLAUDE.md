@@ -36,6 +36,6 @@ The typical spec-driven development flow will be structured as follows:
 
 - If no spec exists for a given wave, the spec is written iteratively with Claude
 - The developer will prompt Claude to develop code for a given spec
-- The developer will review the code generated for a given spec, and if revisions are needed, the spec is first if needed, and then the code follows
+- The developer will review the code generated for a given spec, and if revisions are needed, the spec is first updated if needed, and then the code follows
 - Iterations repeat until a singular spec is called finished by the developer
 - Technology decisions and trade-offs are recorded in a docs/decisions.md file
