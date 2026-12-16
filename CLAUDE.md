@@ -39,3 +39,4 @@ The typical spec-driven development flow will be structured as follows:
 - The developer will review the code generated for a given spec, and if revisions are needed, the spec is first updated if needed, and then the code follows
 - Iterations repeat until a singular spec is called finished by the developer
 - Technology decisions and trade-offs are recorded in a docs/decisions.md file
+- Code comments are one line: a pithy comment, followed by the spec or decision it comes from if needed (e.g. `// Never seed prod (decisions.md D11)`)

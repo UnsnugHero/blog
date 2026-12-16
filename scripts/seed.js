@@ -1,4 +1,10 @@
-import { createEssay, getPublishedEssays, getPublishedEssayBySlug } from '../db.js';
+// Never seed prod; check before db.js loads, as importing it opens the DB (decisions.md D11)
+if (process.env.NODE_ENV === 'production') {
+  console.error('Refusing to seed: NODE_ENV is "production".');
+  process.exit(1);
+}
+
+const { createEssay, getPublishedEssays, getPublishedEssayBySlug } = await import('../db.js');
 
 // Helper: an ISO timestamp N days in the past
 const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
