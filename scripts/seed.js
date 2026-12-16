@@ -1,4 +1,13 @@
-import { createEssay, getPublishedEssays, getPublishedEssayBySlug } from '../db.js';
+// Never seed the production database (see docs/decisions.md, D11).
+// This check must run before db.js loads: importing db.js opens the database
+// file and creates the table. Static imports run before any code in this file,
+// so db.js is loaded with a dynamic import() after the check instead.
+if (process.env.NODE_ENV === 'production') {
+  console.error('Refusing to seed: NODE_ENV is "production".');
+  process.exit(1);
+}
+
+const { createEssay, getPublishedEssays, getPublishedEssayBySlug } = await import('../db.js');
 
 // Helper: an ISO timestamp N days in the past
 const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
