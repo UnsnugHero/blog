@@ -10,14 +10,15 @@ A small personal blog (essays) built with Express 5 and SQLite (`better-sqlite3`
 
 - Install: `npm install`
 - Run locally: `node server.js` (http://localhost:3000)
-- Seed sample data: `node scripts/seed.js`. It inserts three essays and prints checks of the query functions. It is not idempotent: a second run fails on the `UNIQUE` slug constraint, so delete `data/blog.db` first to re-seed.
+- Seed sample data: `node scripts/seed.js`. It inserts three essays and prints checks of the query functions. It is not idempotent: a second run inserts the essays again as duplicates, so delete `data/blog.db` first to re-seed.
 - There is no test suite, linter or build step (`npm test` is the npm placeholder and exits 1).
 
 ## Architecture
 
-- **`db.js`** owns all database access. Importing it opens `data/blog.db` (creating `data/` if needed), turns on WAL mode, and runs `CREATE TABLE IF NOT EXISTS` for the schema. There is no migration system, so schema changes to an existing table must be applied by hand. Queries are prepared statements made once at module load and exposed as named functions (`createEssay`, `getPublishedEssayBySlug`, `getEssayById`, `getPublishedEssays`). Add new queries the same way rather than calling `db` from elsewhere.
+- **`db.js`** owns all database access. Importing it opens `data/blog.db` (creating `data/` if needed), turns on WAL mode, and creates the `essays` table if it's missing, stamping the file with `PRAGMA user_version`. There is no migration system: on a version mismatch `db.js` throws and the old database file must be deleted (bump `SCHEMA_VERSION` with any schema change). Queries are prepared statements made once at module load and exposed as named functions (`createEssay`, `getPublishedEssayById`, `getEssayById`, `getPublishedEssays`). Add new queries the same way rather than calling `db` from elsewhere.
 - **`essays` table**: `status` is `'draft'` or `'published'` (CHECK constraint). Timestamps are ISO-8601 strings in TEXT columns (`created_at`, `published_at`, `edited_at`). Public-facing queries must filter on `status = 'published'` so drafts never leak. `getEssayById` does not filter, so it is for admin use only.
 - Essay `body` is Markdown (see the seed data), so rendering will need a Markdown step.
+- **Essay URLs** are `/essays/:id/:slug` (decisions.md D7). The slug is never stored: `lib/slug.js` builds it from the current title (`slugify`, first 5 words), and `essayPath(essay)` is the only place the URL is built. Look essays up by `id`.
 
 ## Deployment
 

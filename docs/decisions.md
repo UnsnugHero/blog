@@ -42,7 +42,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 **Status:** Accepted
 
-**Decision:** One SQLite file at `data/blog.db`, opened with better-sqlite3 in WAL mode. `db.js` owns every query, as prepared statements exposed as named functions. Nothing else imports the database handle. The schema is created with `CREATE TABLE IF NOT EXISTS`.
+**Decision:** One SQLite file at `data/blog.db`, opened with better-sqlite3 in WAL mode. `db.js` owns every query, as prepared statements exposed as named functions. Nothing else imports the database handle. The schema is created when the table doesn't exist yet, and the file is stamped with a schema version (`PRAGMA user_version`). On startup, a database file with a different version makes `db.js` throw an error telling you to delete it, instead of running against an old schema.
 
 **Why:**
 - A single-author blog has tiny write volume, so SQLite is enough.
@@ -50,7 +50,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 - better-sqlite3 is synchronous, which keeps route handlers simple.
 
 **Trade-offs:**
-- There's no migration system, so schema changes to an existing table have to be applied by hand.
+- There's no migration system yet: a schema change means deleting the database file. That's only acceptable while no real essays exist. Migrations are planned before go-live (D15).
 - The app can only run as one process on one machine.
 - Backups need care; see D12.
 
@@ -58,7 +58,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 ## D4. The essay schema and what publishing means
 
-**Status:** Accepted, except two Planned parts: dropping the `slug` column (D7, done in the database wave) and the `edited_at` behaviour (once the admin routes exist)
+**Status:** Accepted (the `slug` column was dropped in Wave 2, D7). The `edited_at` behaviour is Planned until the admin routes exist.
 
 **Decision:** `essays(id, title, body, status, created_at, published_at, edited_at)`, where `status` is `draft` or `published` (enforced by a CHECK constraint).
 - `published_at` is set when an essay is published.
@@ -103,15 +103,18 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 ## D7. Essay URLs are ID plus slug, and the slug is never stored
 
-**Status:** Planned
+**Status:** Accepted for the data layer (no `slug` column, `lib/slug.js`). The redirect is Planned for the routes in Wave 3.
 
 **Decision:** Essay URLs look like `/essays/42/why-i-like-rain`.
 - The route finds the essay by its `id` alone. The slug part only makes the URL readable.
 - The slug isn't stored. It's generated from the current title whenever a link is built. The generator:
   - converts accents to plain letters
   - lowercases
-  - turns punctuation and spaces into single hyphens
-  - falls back to `untitled` for an empty result
+  - splits the title into words at anything that isn't a letter or digit
+  - keeps the first 5 words, joined with hyphens (`Why I Like Rain On Tuesday Mornings` becomes `why-i-like-rain-on`)
+  - falls back to `untitled` for an empty result, such as a title with no Latin letters or digits
+- `essayPath(essay)` in `lib/slug.js` is the only place the URL format is built.
+- The `id` column keeps `AUTOINCREMENT`, so a deleted essay's ID, and with it its URL, is never given to a new essay.
 - If the slug in a request doesn't match the current one (an old title, a typo, or a missing slug as in `/essays/42`), the route answers with a `301` redirect to the current URL.
 
 **Why:**
@@ -122,7 +125,9 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 **Trade-offs:**
 - URLs carry a number.
 - Sequential IDs show roughly how many essays exist, drafts included. A short random ID could replace the number later if that matters.
-- Each slug variant is a different URL for the same page. The 301 redirect and, in Wave 8, a canonical link tag keep search engines pointed at one URL.
+- The 5-word cap truncates the slugs of long titles. The ID identifies the essay, so the slug only has to hint at it.
+- There's no character limit: very long words make long URLs. Titles are kept sensible by the author instead.
+- Each slug variant is a different URL for the same page. The 301 redirect and, in Wave 6, a canonical link tag keep search engines pointed at one URL.
 
 **Replaces:** an earlier plan to store a slug made once at creation and never change it. That plan left URLs that no longer matched a retitled essay.
 
@@ -261,3 +266,24 @@ For each step, we first agree on the architecture and decisions. Claude proposes
 - Reviewing code against decisions that were agreed out loud is quicker than keeping specs in step with the code.
 
 **Trade-offs:** Intent lives in this file, commit messages and the code, not in specs. Small decisions that never reach this file can get lost.
+
+---
+
+## D15. Hand-rolled migrations before go-live
+
+**Status:** Planned (Wave 6, before the production `.env` and the auth merge)
+
+**Decision:** Replace the version check's "delete it and restart" error with a small migration runner:
+- **Migrations** are numbered `.sql` files in `migrations/` (`001-create-essays.sql`, `002-...`). Each one moves the schema forward by one version, and none is edited after it has run on the VM.
+- **The runner** lives in `db.js`, about 20 lines. On startup it reads `PRAGMA user_version`, then runs each migration numbered higher than that, in order. Each migration runs in its own transaction, and the version is set to its number inside the same transaction.
+- **Migration 001** is the current schema, so a brand-new database is built by running every migration from 001.
+- **No library.** Every step stays visible.
+
+**Why:**
+- Once real essays live on the VM, deleting the database to change its schema isn't an option.
+- Building it by hand teaches how migrations work, which is useful for full-stack work beyond this project.
+
+**Trade-offs:**
+- **Migrations only go forward.** There's no undo: a mistake is fixed with a new migration, or by restoring a backup (D12).
+- **Some SQLite changes mean rebuilding the table.** Dropping a constrained column, for example, means creating a new table, copying the rows across and renaming it. The runner doesn't hide that.
+- **Building it before Wave 6** means the go-live schema is already under migrations, so it never has to be converted after real data exists.
