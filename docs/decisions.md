@@ -347,3 +347,107 @@ For each step, we first agree on the architecture and decisions. Claude proposes
 **Trade-offs:**
 - **Fewer features:** `node:test` has fewer conveniences than Jest or Vitest (snapshot testing, for example). This project doesn't need them.
 - **Not the production setup:** an in-memory database doesn't exercise WAL mode or file handling, so the seed script and a manual run still cover the real file path.
+
+---
+
+## D18. Routes
+
+**Status:** Planned (Wave 3)
+
+**Decision:** All pages are server-rendered (D1). Successful form submissions redirect with `303` (Post/Redirect/Get). Every `:id` must be all digits, or the route answers 404. Express 5 can't put a pattern like that in the path itself, so the handler checks it.
+
+**Public**
+
+| Method and path | Inputs | Outcome |
+|---|---|---|
+| `GET /` | `?page=N` (optional, integer ≥ 1) | `home`: 20 published essays per page, newest first, with an empty state. A page past the last, or a `page` that isn't a number, gives 404. |
+| `GET /essays/:id/:slug` | `id` | `essay`: published only. A missing ID or a draft gives 404. A wrong slug gets a `301` to `essayPath` (D7). |
+| `GET /essays/:id` | `id` | `301` to `essayPath`. |
+| anything else | — | 404 page (basic now; styled in Wave 6) |
+
+**Auth** (D8)
+
+| Method and path | Inputs | Outcome |
+|---|---|---|
+| `GET /login` | — | `login`. Already logged in: redirect to `/admin`. |
+| `POST /login` (rate-limited) | `password` | Correct: start the session, redirect to `/admin`. Wrong: re-render `login` with an error (401). Too many attempts: 429. |
+| `POST /logout` | — | Clear the session, redirect to `/`. |
+
+**Admin.** Every route requires login. A logged-out `GET` redirects to `/login`. A logged-out `POST` gets `403` and changes nothing.
+
+| Method and path | Inputs | Outcome |
+|---|---|---|
+| `GET /admin` | `?page=N` | `admin/list`: all essays, 20 per page, newest created first, with status, dates, and edit/view links |
+| `GET /admin/essays/new` | — | `admin/edit` with an empty form |
+| `POST /admin/essays` | `title`, `body`, `action` = `draft` or `publish` | Create, then redirect to its edit page. Invalid: re-render the form with errors and input kept. |
+| `GET /admin/essays/:id/edit` | `id` | `admin/edit` with the essay. Missing: 404. |
+| `GET /admin/essays/:id/preview` | `id` | `essay` template for any status, so drafts can be checked as they'll look when published |
+| `POST /admin/essays/:id` | `title`, `body`, `action` = `save`, `publish` or `unpublish` | Save the title and body, then publish or unpublish if that button was pressed, then redirect to the edit page. Missing: 404. Invalid: re-render with errors. |
+| `POST /admin/essays/:id/delete` | `id` | Delete, then redirect to `/admin`. The button asks for confirmation first. |
+
+**Why:**
+- **Admin URLs are named after the thing being edited** (`/admin/essays/...`), so another admin area could be added later without clashing.
+- **Saving and publishing happen in one request**, so pressing "Publish" never loses unsaved edits.
+- **Deleting is a `POST` to `/delete`**, because HTML forms only send `GET` and `POST`. That avoids a method-override library.
+- **A logged-out `POST` gets `403` rather than a redirect**, so a refused write never looks like a normal response.
+- **Previewing a draft** happens behind login, and drafts still never appear at public URLs (D4).
+- **20 per page:** most readers won't see a second page for years, and it's one constant to change.
+
+**Trade-offs:**
+- If the session expires mid-edit, a save gets `403` and the edit is lost unless it's copied out first. A fix, such as a longer session or keeping the draft in the browser, can come later if it happens in practice.
+- Form validation rules and the merge plan are recorded separately.
+
+---
+
+## D19. Form handling
+
+**Status:** Planned (Wave 3)
+
+**Decision:**
+- **Parsing:** `express.urlencoded()` runs only on routes that receive forms. The essay forms allow 1 MB, so long essays are never refused. Login keeps the default 100 KB.
+- **Cleaning:**
+  - The title is trimmed.
+  - The body is kept exactly as written, except that `\r\n` line endings become `\n`.
+- **Validation:** `validateEssay(input, action)` in `lib/validate.js` is a plain function shared by both essay routes. It returns the cleaned values and the errors per field.
+  - **Title:** required, at most 200 characters.
+  - **Body:** required whenever the essay will be published after the request (`publish`, or `save` on a published essay). Drafts can be saved with only a title.
+  - **`action`:** must be a value the route expects. Anything else gets `400`.
+- **Invalid input:** the form re-renders with status `422`. The submitted values are put back unchanged, with each error shown next to its field.
+- **Success:** a `303` redirect (Post/Redirect/Get), with a one-time "flash" message such as "Saved", "Published" or "Deleted". It's stored in the session cookie and shown once on the page you land on.
+- **Login:** an empty or wrong password gives the same message, "Wrong password".
+- **Delete confirmation:** `public/admin.js`, a separate script file, shows `confirm()` for forms marked `data-confirm`. It isn't inline, so it keeps working under the Content Security Policy planned for Wave 6.
+- **Forged submissions:** these are covered by the `sameSite: 'strict'` session cookie (D8), so there's no separate CSRF token.
+
+**Why:**
+- **Drafts with only a title** let you note an idea and write it later. A published essay always has a body.
+- **The 200-character title limit** catches a pasted paragraph without getting in the way of any real title.
+- **Validation in a plain function** can be tested without a server, and both create and edit use the same rules.
+- **A flash message** confirms an action once and doesn't reappear on refresh or sit in the URL.
+- **The one login message** doesn't hint at why the attempt failed.
+
+**Trade-offs:**
+- **Flash messages need the session**, so they arrive with auth.
+- **The delete confirmation needs JavaScript.** Without it, the form deletes straight away. That's acceptable for a single trusted admin.
+
+---
+
+## D20. Merge plan for routes
+
+**Status:** Planned (Waves 3–6)
+
+**Decision:** Three merges, in this order.
+1. **`wave-2` → `main`, soon.** It's the data layer, tests and docs. The running `server.js` doesn't import `db.js`, so nothing live changes.
+2. **`public-site` → `main`, once it works locally.** The branch is made from `main` and holds the `server.js` skeleton, the public routes (home, essay, 404), Markdown rendering and bare templates.
+   - **Before merging:** delete `/var/www/app/data/blog.db` on the VM if it exists (it has the old schema), and run `npm test`.
+   - **After merging:** the deploy log should show a dependency install, and the live homepage should show its empty state.
+3. **`admin` → `main` only in Wave 6.** The branch is made from `public-site` and holds auth, sessions, the admin routes and flash messages. It merges only after the production `.env`, helmet and migrations are in place.
+   - After each merge into `main`, `main` is merged into `admin` to keep the two close. It's merged, not rebased, because `admin` is pushed and rebasing rewrites history.
+
+**Why:**
+- It follows D10: no admin or write routes on `main` before auth is live.
+- `main` gets useful, low-risk work early and in small pieces: first the data layer, then a working public site.
+- A separate branch keeps admin code off the VM entirely. A setting that switches it off would still deploy it, and one wrong value would expose it.
+
+**Trade-offs:**
+- `admin` lives for several waves, so it can drift from `main`. Regular merges from `main` keep the conflicts small.
+- Admin features can't be tried on the live site until Wave 6.
