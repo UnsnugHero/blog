@@ -18,7 +18,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 **Trade-offs:** Every navigation is a full page load. Interactive features (for example a live Markdown preview in the editor) need small, hand-written scripts or a server round trip. The developer's background is SPAs, so this approach is new to them.
 
-**Consequence:** Specs describe **routes**, not an API. A route spec gives the method, path, auth, inputs and validation, and the outcome: a template with its data, a redirect, or a 404. The data each template receives is the contract between the route waves and the frontend waves.
+**Consequence:** We design **routes**, not an API. Each route is defined by its method, path, auth, inputs and validation, and its outcome: a template with its data, a redirect, or a 404. The data each template receives is the contract between the route waves and the frontend waves.
 
 ---
 
@@ -218,7 +218,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 ## D13. Spec-driven development in waves
 
-**Status:** Accepted
+**Status:** Superseded by D14 (2026-12-17)
 
 **Decision:** Work runs in waves, tracked in the checklist artifact:
 1. close out foundations
@@ -238,3 +238,26 @@ Each wave's spec is written with Claude before any code, Claude implements from 
 - Specs record intent that code alone doesn't.
 
 **Trade-offs:** Writing the specs takes time up front. Specs only stay useful if they're kept in step with the code.
+
+---
+
+## D14. Architect and coder, step by step through the waves
+
+**Status:** Accepted (2026-12-17)
+
+**Decision:** The developer is the architect and Claude is the coder. Work runs in waves, tracked in the checklist artifact:
+1. close out foundations
+2. database layer
+3. routes, with bare templates
+4. design in Claude Design
+5. frontend
+6. harden and go live with auth
+7. backups
+
+For each step, we first agree on the architecture and decisions. Claude proposes options and trade-offs, and the developer decides. Claude then writes the code, and the developer reviews it. Decisions that matter beyond one step are recorded here. CLAUDE.md describes the flow.
+
+**Why:**
+- The developer keeps the design decisions without writing and maintaining a full spec document for every wave.
+- Reviewing code against decisions that were agreed out loud is quicker than keeping specs in step with the code.
+
+**Trade-offs:** Intent lives in this file, commit messages and the code, not in specs. Small decisions that never reach this file can get lost.

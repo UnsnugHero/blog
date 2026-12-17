@@ -30,13 +30,11 @@ Pushing to `main` deploys to production. On the server, the app lives in `/var/w
 
 # Development
 
-Development on this project will take a spec-driven approach. The developer will write the spec with the assistance of Claude based on a checklist artifact that was made to structure the waves of development. The spec is influenced by this checklist, and the spec is used iteratively to write code.
+The developer is the architect and Claude is the coder. Work follows the waves in the checklist artifact, one step at a time:
 
-The typical spec-driven development flow will be structured as follows:
-
-- If no spec exists for a given wave, the spec is written iteratively with Claude
-- The developer will prompt Claude to develop code for a given spec
-- The developer will review the code generated for a given spec, and if revisions are needed, the spec is first updated if needed, and then the code follows
-- Iterations repeat until a singular spec is called finished by the developer
-- Technology decisions and trade-offs are recorded in a docs/decisions.md file
-- Code comments are one line: a pithy comment, followed by the spec or decision it comes from if needed (e.g. `// Never seed prod (decisions.md D11)`)
+- For each step, the developer and Claude first agree on the architecture and decisions: Claude proposes options and trade-offs, and the developer decides
+- Claude writes code only once those decisions are agreed
+- The developer reviews the code, and Claude makes the requested changes
+- A step is finished when the developer says so
+- Technology decisions and trade-offs are recorded in docs/decisions.md
+- Code comments are one line: a pithy comment, followed by the decision it comes from if needed (e.g. `// Never seed prod (decisions.md D11)`)
