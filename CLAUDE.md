@@ -39,3 +39,4 @@ The developer is the architect and Claude is the coder. Work follows the waves i
 - A step is finished when the developer says so
 - Technology decisions and trade-offs are recorded in docs/decisions.md
 - Code comments are one line: a pithy comment, followed by the decision it comes from if needed (e.g. `// Never seed prod (decisions.md D11)`)
+- Tests never reference docs/decisions.md: test files, `describe` blocks and test names describe only the behaviour being checked (e.g. `keeps only the first 5 words`, not `follows the D7 rules`)
