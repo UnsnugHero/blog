@@ -42,7 +42,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 **Status:** Accepted
 
-**Decision:** One SQLite file at `data/blog.db`, opened with better-sqlite3 in WAL mode. `db.js` owns every query, as prepared statements exposed as named functions. Nothing else imports the database handle. The schema is created when the table doesn't exist yet, and the file is stamped with a schema version (`PRAGMA user_version`). On startup, a database file with a different version makes `db.js` throw an error telling you to delete it, instead of running against an old schema.
+**Decision:** One SQLite file at `data/blog.db`, opened with better-sqlite3 in WAL mode. `db.js` owns every query, as prepared statements compiled once at load and exposed as named functions. Each statement sits directly above the function that uses it. If the file grows too large, it can be split (connection, statements, functions). Nothing else imports the database handle. The schema is created when the table doesn't exist yet, and the file is stamped with a schema version (`PRAGMA user_version`). On startup, a database file with a different version makes `db.js` throw an error telling you to delete it, instead of running against an old schema.
 
 **Why:**
 - A single-author blog has tiny write volume, so SQLite is enough.
@@ -61,7 +61,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 **Status:** Accepted (the `slug` column was dropped in Wave 2, D7). The `edited_at` behaviour is Planned until the admin routes exist.
 
 **Decision:** `essays(id, title, body, status, created_at, published_at, edited_at)`, where `status` is `draft` or `published` (enforced by a CHECK constraint).
-- `published_at` is set when an essay is published.
+- `published_at` is set when an essay is first published. Unpublishing and publishing again keeps the original date, so the essay keeps its place in the list.
 - `edited_at` is set only when an already-published essay is saved, not when a draft is edited.
 - Public queries always filter on `status = 'published'`. `getEssayById` doesn't filter and is for admin use only.
 
@@ -287,3 +287,63 @@ For each step, we first agree on the architecture and decisions. Claude proposes
 - **Migrations only go forward.** There's no undo: a mistake is fixed with a new migration, or by restoring a backup (D12).
 - **Some SQLite changes mean rebuilding the table.** Dropping a constrained column, for example, means creating a new table, copying the rows across and renaming it. The runner doesn't hide that.
 - **Building it before Wave 6** means the go-live schema is already under migrations, so it never has to be converted after real data exists.
+
+---
+
+## D16. The query functions in `db.js`
+
+**Status:** Accepted
+
+**Decision:**
+- **Public, published essays only:**
+  - `getPublishedEssays({ limit, offset })` returns `id`, `title`, `published_at` and `edited_at`, newest `published_at` first. No bodies.
+  - `countPublishedEssays()`
+  - `getPublishedEssayById(id)`
+- **Admin, any status:**
+  - `getAllEssays({ limit, offset })`, newest `created_at` first, without bodies
+  - `countAllEssays()`
+  - `getEssayById(id)`
+  - `createEssay({ title, body, status })` sets its own timestamps and returns the new ID.
+  - `updateEssay(id, { title, body })` sets `edited_at` only if the essay is published (D4).
+  - `publishEssay(id)` sets `published_at` only on the first publish (D4).
+  - `unpublishEssay(id)`
+  - `deleteEssay(id)` deletes permanently.
+- **Conventions:**
+  - **Paging:** `limit` and `offset` are optional. Leaving them out returns every row.
+  - **Timestamps:** every write takes an optional `now` (an ISO string) so tests can pin dates. It defaults to the current time.
+  - **Not found:** a missing essay returns `undefined` from reads and `false` from writes. Nothing throws.
+  - **IDs:** functions take integers. The routes parse and validate IDs from the URL.
+- **Index:** an index on `essays(status, published_at)` lets the homepage query read published essays already in date order.
+
+**Why:**
+- **Lifetime growth:** a lifetime of essays is a few thousand rows. That's trivial for SQLite, but too many for one page. Paging support in the data layer lets the routes and design decide page size (Waves 3–5) without another database change.
+- **No bodies in the homepage list:** it only shows titles and dates, so the query leaves bodies out. An excerpt can be added later.
+- **Keeping the first publish date:** re-publishing a fixed essay shouldn't move it to the top as if it were new.
+- **Permanent delete:** it's simpler than a soft delete. The admin delete button asks for confirmation, and backups (D12) are the safety net.
+
+**Trade-offs:**
+- `LIMIT`/`OFFSET` paging gets slower on very deep pages, but not at this scale.
+- A deleted essay can only come back from a backup.
+- The admin list mixes drafts and published essays in one order, so drafts aren't grouped.
+
+---
+
+## D17. Tests with Node's built-in runner and an in-memory database
+
+**Status:** Accepted
+
+**Decision:**
+- **Runner:** tests use `node:test` and `node:assert`, with no test dependencies. `npm test` runs `node --test`.
+- **Location:** tests live in `test/` (`test/db.test.js`, `test/slug.test.js`).
+- **Test database:** `db.js` reads its path from `DB_PATH`, defaulting to `data/blog.db`. Tests set `DB_PATH=:memory:`, so they never touch a real database file. `data/` is created only for a file path.
+- **Isolation:** `node --test` runs each file in its own process, so each file gets a fresh database. Tests within a file create the essays they need.
+- **Scope in Wave 2:** the database rules (D4, D16), the schema version check, ID reuse, and the slug rules (D7). Route tests with `supertest` come in Wave 3.
+
+**Why:**
+- **No extra tooling:** it's the simplest setup that runs in Node with nothing to install or configure.
+- **No test residue:** in-memory databases leave nothing behind and can't damage local data.
+- **Familiar shape:** the `describe`/`test`/`assert` style matches the Jasmine-style tests the developer already knows.
+
+**Trade-offs:**
+- **Fewer features:** `node:test` has fewer conveniences than Jest or Vitest (snapshot testing, for example). This project doesn't need them.
+- **Not the production setup:** an in-memory database doesn't exercise WAL mode or file handling, so the seed script and a manual run still cover the real file path.
