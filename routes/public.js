@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { Router } from 'express';
 import { getPublishedEssays, countPublishedEssays, getPublishedEssayById } from '../db.js';
 import { essayPath, slugify } from '../lib/slug.js';
@@ -45,6 +47,13 @@ function showEssay(req, res, next) {
     html: renderMarkdown(essay.body),
   });
 }
+
+// Read once at startup; a missing file stops the app from starting
+const aboutHtml = renderMarkdown(fs.readFileSync(path.join(import.meta.dirname, '..', 'content', 'about.md'), 'utf8'));
+
+router.get('/about', (req, res) => {
+  res.render('about', { html: aboutHtml });
+});
 
 router.get('/essays/:id', showEssay);
 router.get('/essays/:id/:slug', showEssay);

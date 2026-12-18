@@ -373,6 +373,7 @@ For each step, we first agree on the architecture and decisions. Claude proposes
 | `GET /` | `?page=N` (optional, integer ≥ 1) | `home`: 20 published essays per page, newest first, with an empty state. A page past the last, or a `page` that isn't a number, gives 404. |
 | `GET /essays/:id/:slug` | `id` | `essay`: published only. A missing ID or a draft gives 404. A wrong slug gets a `301` to `essayPath` (D7). |
 | `GET /essays/:id` | `id` | `301` to `essayPath`. |
+| `GET /about` | — | `about`: a short blurb and contacts, from `content/about.md` rendered like an essay body (D5). It's read once at startup, so a change needs a commit and deploy. The home and essay pages link to it. |
 | anything else | — | 404 page (basic now; styled in Wave 6) |
 
 **Auth** (D8)
@@ -401,6 +402,7 @@ For each step, we first agree on the architecture and decisions. Claude proposes
 - **Deleting is a `POST` to `/delete`**, because HTML forms only send `GET` and `POST`. That avoids a method-override library.
 - **A logged-out `POST` gets `403` rather than a redirect**, so a refused write never looks like a normal response.
 - **Previewing a draft** happens behind login, and drafts still never appear at public URLs (D4).
+- **The About text is a Markdown file**, not a database row: it rarely changes, needs no schema change or admin form, and is written like an essay. Moving it into the database later is possible if editing from the phone matters.
 - **20 per page:** most readers won't see a second page for years, and it's one constant to change.
 
 **Trade-offs:**

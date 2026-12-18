@@ -117,3 +117,21 @@ describe('essay page', () => {
     assert.match(html, /&lt;b&gt;Bold&lt;\/b&gt; claim/);
   });
 });
+
+describe('about page', () => {
+  test('renders content/about.md as HTML', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { renderMarkdown } = await import('../lib/markdown.js');
+    const expected = renderMarkdown(readFileSync(new URL('../content/about.md', import.meta.url), 'utf8'));
+    const res = await get('/about');
+    assert.equal(res.status, 200);
+    assert.ok((await res.text()).includes(expected));
+  });
+
+  test('is linked from the home and essay pages', async () => {
+    const id = publish('Linked essay', 1);
+    for (const path of ['/', `/essays/${id}/linked-essay`]) {
+      assert.match(await (await get(path)).text(), /href="\/about"/, path);
+    }
+  });
+});
