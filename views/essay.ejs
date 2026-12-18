@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · unsnug.blog</title>
+</head>
+<body>
+  <p><a href="/">unsnug.blog</a></p>
+  <article>
+    <h1><%= title %></h1>
+    <p>
+      <time datetime="<%= date.iso %>"><%= date.text %></time>
+<% if (updated) { -%>
+      · Updated <time datetime="<%= updated.iso %>"><%= updated.text %></time>
+<% } -%>
+    </p>
+<%# Sanitized by renderMarkdown, the only unescaped output (decisions.md D5) %>
+<%- html %>
+  </article>
+</body>
+</html>

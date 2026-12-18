@@ -75,9 +75,11 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 ## D5. Markdown bodies, rendered with marked and sanitized with sanitize-html
 
-**Status:** Planned
+**Status:** Accepted
 
 **Decision:** Essay bodies are stored as Markdown. At render time they're converted with `marked` and then cleaned with `sanitize-html`. Templates use `<%- %>` (unescaped output) only for that sanitized HTML. Everything else uses `<%= %>` (escaped).
+- `renderMarkdown(body)` in `lib/markdown.js` does both steps, with marked's defaults (GitHub-flavoured Markdown).
+- sanitize-html keeps its default allowlist: headings, lists, links, code, quotes and tables. Images are stripped; there's no image upload, and allowing outside images would also widen the Wave 6 Content Security Policy.
 
 **Why:**
 - Markdown is pleasant to write, even on a phone.
@@ -93,19 +95,25 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 **Status:** Accepted
 
 **Decision:** Timestamps are stored as UTC ISO 8601 strings in TEXT columns. They're produced by `new Date().toISOString()` in JavaScript and passed into queries, not SQL defaults. They're formatted for display at render time.
+- Every reader sees dates in the author's zone, `America/New_York`, a constant in `lib/dates.js`.
+- `formatDate(iso)` shows the date only, as `17 December 2026`.
+- Templates wrap each date in `<time datetime="<UTC ISO>">`, so the exact moment stays in the HTML for search engines and feed readers.
 
 **Why:**
 - ISO strings sort correctly as text and are readable in the database.
 - Producing them in one place, in JS, keeps the format consistent.
 - Converting to local time is a display concern.
 
-**Trade-offs:** The display formatting has to choose a time zone deliberately. The server runs in UTC, not the author's zone.
+**Trade-offs:**
+- The server runs in UTC, so the zone has to be set deliberately. Without it, an essay published in the evening in New York would show the next day.
+- Showing each reader their own zone was rejected. The server can't know a reader's zone, so it needs a browser script that rewrites dates after loading, and readers in different places would see different days for the same essay.
+- Moving to another zone means changing the constant in a commit.
 
 ---
 
 ## D7. Essay URLs are ID plus slug, and the slug is never stored
 
-**Status:** Accepted for the data layer (no `slug` column, `lib/slug.js`). The redirect is Planned for the routes in Wave 3.
+**Status:** Accepted
 
 **Decision:** Essay URLs look like `/essays/42/why-i-like-rain`.
 - The route finds the essay by its `id` alone. The slug part only makes the URL readable.
@@ -354,7 +362,7 @@ For each step, we first agree on the architecture and decisions. Claude proposes
 
 ## D18. Routes
 
-**Status:** Planned (Wave 3)
+**Status:** Public routes Accepted (`routes/public.js`). Auth and admin routes Planned (Wave 3, `admin` branch).
 
 **Decision:** All pages are server-rendered (D1). Successful form submissions redirect with `303` (Post/Redirect/Get). Every `:id` must be all digits, or the route answers 404. Express 5 can't put a pattern like that in the path itself, so the handler checks it.
 
@@ -453,3 +461,20 @@ For each step, we first agree on the architecture and decisions. Claude proposes
 **Trade-offs:**
 - `admin` lives for several waves, so it can drift from `main`. Regular merges from `main` keep the conflicts small.
 - Admin features can't be tried on the live site until Wave 6.
+
+---
+
+## D21. Routes prepare the data templates show
+
+**Status:** Accepted
+
+**Decision:** Each route passes its template finished, display-ready values. For example, the essay page gets `{ title, date: { iso, text }, updated, html }`, not a raw database row. Templates only print values, loop and check whether something is set. They don't format dates, build URLs or render Markdown.
+
+**Why:**
+- Templates stay simple to restyle in Wave 5 without breaking logic.
+- Each page's data is written down in one place, the `res.render` call. That's the handoff to design (the Wave 3 "template data" item).
+- Formatting is tested through the routes and the helpers, not inside templates.
+
+**Trade-offs:**
+- Routes carry a little mapping code (`essays.map(...)`).
+- A template that needs a new value needs a route change too.

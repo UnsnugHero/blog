@@ -1,5 +1,6 @@
 import path from 'path';
 import express from 'express';
+import publicRoutes from './routes/public.js';
 
 const app = express();
 
@@ -10,9 +11,7 @@ app.set('views', path.join(import.meta.dirname, 'views'));
 // Trust exactly one proxy hop: NGINX (decisions.md D9)
 app.set('trust proxy', 1);
 
-app.get('/', (req, res) => {
-  res.render('home');
-});
+app.use(publicRoutes);
 
 // Anything unmatched is a basic 404 (decisions.md D18)
 app.use((req, res) => {

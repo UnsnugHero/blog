@@ -7,6 +7,27 @@
 </head>
 <body>
   <h1>unsnug.blog</h1>
-  <p>Essays coming soon.</p>
+<% if (essays.length === 0) { -%>
+  <p>No essays yet.</p>
+<% } else { -%>
+  <ul>
+<% for (const essay of essays) { -%>
+    <li>
+      <a href="<%= essay.path %>"><%= essay.title %></a>
+      <time datetime="<%= essay.date.iso %>"><%= essay.date.text %></time>
+    </li>
+<% } -%>
+  </ul>
+<% } -%>
+<% if (newerPath || olderPath) { -%>
+  <nav>
+<% if (newerPath) { -%>
+    <a href="<%= newerPath %>">Newer</a>
+<% } -%>
+<% if (olderPath) { -%>
+    <a href="<%= olderPath %>">Older</a>
+<% } -%>
+  </nav>
+<% } -%>
 </body>
 </html>

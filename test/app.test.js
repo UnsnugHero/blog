@@ -1,6 +1,9 @@
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../app.js';
+
+// In-memory DB, set before app.js loads db.js
+process.env.DB_PATH = ':memory:';
+const { default: app } = await import('../app.js');
 
 let server;
 let base;
@@ -19,7 +22,7 @@ describe('app skeleton', () => {
     const res = await fetch(`${base}/`);
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /text\/html/);
-    assert.match(await res.text(), /unsnug\.blog/);
+    assert.match(await res.text(), /No essays yet/);
   });
 
   test('answers unknown paths with a 404 page', async () => {
