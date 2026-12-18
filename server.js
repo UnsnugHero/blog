@@ -1,11 +1,8 @@
-import express from 'express';
-const app = express();
-const port = 3000;
+import app from './app.js';
 
-app.get('/', (req, res) => {
-  res.send('Hello World!');
+const port = Number(process.env.PORT) || 3000;
+
+// Localhost only: NGINX is the public entry point (decisions.md D9)
+app.listen(port, '127.0.0.1', () => {
+  console.log(`Listening on http://localhost:${port}`);
 });
-
-app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`)
-})

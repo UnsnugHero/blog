@@ -26,7 +26,9 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 **Status:** Accepted
 
-**Decision:** Node with Express 5, using ES modules (`"type": "module"`). Code that needs a file path builds `__dirname` with `fileURLToPath(import.meta.url)` and uses absolute paths for `data/`, `views/` and `public/`.
+**Decision:** Node with Express 5, using ES modules (`"type": "module"`). Code that needs a file path uses `import.meta.dirname` (Node 20.11 or newer; the VM runs v26.13.1, the Mac v25.2.1) and builds absolute paths for `data/`, `views/` and `public/`.
+- `app.js` builds and exports the app; `server.js` only listens, on the port in `PORT` (default 3000). Tests import `app.js` and listen on a random port.
+- `public/` and `express.static` are added with the first static file (Wave 5 CSS or `admin.js`), not before.
 
 **Why:**
 - ESM is the current standard for Node modules.
@@ -34,7 +36,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 **Trade-offs:**
 - Many tutorials still target Express 4. Express 5 changed route path syntax (wildcards must be named) and leaves `req.body` undefined until a body parser runs.
-- There's no `__dirname` built in.
+- `import.meta.dirname` needs Node 20.11 or newer, so an older Node would fail at startup.
 
 ---
 
@@ -156,7 +158,7 @@ Entries D1–D13 were recorded together on 2026-12-15. They collect decisions ma
 
 ## D9. Hosting on a single VM behind NGINX
 
-**Status:** Accepted (binding to 127.0.0.1 is Planned for the `server.js` skeleton)
+**Status:** Accepted
 
 **Decision:**
 - One DigitalOcean VM.

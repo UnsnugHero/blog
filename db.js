@@ -1,11 +1,9 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
-import { fileURLToPath } from 'url';
 
 // DB_PATH lets tests use ':memory:'; defaults to data/blog.db next to this file (decisions.md D17)
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dbPath = process.env.DB_PATH ?? path.join(__dirname, 'data', 'blog.db');
+const dbPath = process.env.DB_PATH ?? path.join(import.meta.dirname, 'data', 'blog.db');
 if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 const db = new Database(dbPath);

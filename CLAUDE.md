@@ -4,17 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-A small personal blog (essays) built with Express 5 and SQLite (`better-sqlite3`), written as ES modules (`"type": "module"`). It is early-stage: `server.js` is still a hello-world stub on port 3000, and the data layer in `db.js` is ahead of it. `ejs` (templating) and `ws` (WebSockets) are installed but not used yet.
+A small personal blog (essays) built with Express 5 and SQLite (`better-sqlite3`), written as ES modules (`"type": "module"`). Pages are server-rendered with EJS. It is early-stage: the app skeleton serves a placeholder homepage and a 404 page, and the data layer in `db.js` is ahead of the routes.
 
 ## Commands
 
 - Install: `npm install`
-- Run locally: `node server.js` (http://localhost:3000)
+- Run locally: `npm start` (http://localhost:3000; set `PORT` to use another port)
 - Seed sample data: `node scripts/seed.js`. It inserts three essays and prints checks of the query functions. It is not idempotent: a second run inserts the essays again as duplicates, so delete `data/blog.db` first to re-seed.
 - Test: `npm test` (`node --test`, files in `test/`). Tests set `DB_PATH=:memory:` before importing `db.js`; each test file runs in its own process with a fresh database (decisions.md D17). There is no linter or build step.
 
 ## Architecture
 
+- **`app.js`** builds and exports the Express app (EJS views from `views/`, `trust proxy` set to 1 for NGINX, routes, 404 catch-all) and never listens. **`server.js`** only imports it and listens on `127.0.0.1` at `PORT` (default 3000), so tests can run the app on a random port (decisions.md D2, D9). Absolute paths use `import.meta.dirname`. There is no `public/` folder yet: add it and `express.static` with the first static file.
 - **`db.js`** owns all database access. Importing it opens the database at `DB_PATH` (default `data/blog.db`, creating `data/` if needed), turns on WAL mode, and creates the `essays` table if it's missing, stamping the file with `PRAGMA user_version`. There is no migration system: on a version mismatch `db.js` throws and the old database file must be deleted (bump `SCHEMA_VERSION` with any schema change). Queries are prepared statements made once at module load, each declared directly above the exported function that uses it (`const getEssayByIdStmt = db.prepare(...)`), exposed as named functions (decisions.md D16): public `getPublishedEssays`, `countPublishedEssays`, `getPublishedEssayById`; admin `getAllEssays`, `countAllEssays`, `getEssayById`, `createEssay`, `updateEssay`, `publishEssay`, `unpublishEssay`, `deleteEssay`. Lists take optional `{ limit, offset }` and leave out `body`; writes take an optional `now` and return `true`/`false` (`createEssay` returns the new id). Add new queries the same way rather than calling `db` from elsewhere.
 - **`essays` table**: `status` is `'draft'` or `'published'` (CHECK constraint). Timestamps are ISO-8601 strings in TEXT columns (`created_at`, `published_at`, `edited_at`). Public-facing queries must filter on `status = 'published'` so drafts never leak. `getEssayById` does not filter, so it is for admin use only.
 - Essay `body` is Markdown (see the seed data), so rendering will need a Markdown step.
